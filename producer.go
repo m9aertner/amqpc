@@ -1,9 +1,11 @@
 package main
 
 import (
+	"crypto/tls"
 	"fmt"
-	"github.com/streadway/amqp"
 	"log"
+
+	"github.com/streadway/amqp"
 )
 
 type Producer struct {
@@ -13,7 +15,7 @@ type Producer struct {
 	done       chan error
 }
 
-func NewProducer(amqpURI, exchange, exchangeType, key, ctag string, reliable bool) (*Producer, error) {
+func NewProducer(amqpURI, exchange, exchangeType, key, ctag string, reliable bool, insecure bool) (*Producer, error) {
 	p := &Producer{
 		connection: nil,
 		channel:    nil,
@@ -24,7 +26,10 @@ func NewProducer(amqpURI, exchange, exchangeType, key, ctag string, reliable boo
 	var err error
 
 	log.Printf("Connecting to %s", amqpURI)
-	p.connection, err = amqp.Dial(amqpURI)
+	conf := &tls.Config{
+		InsecureSkipVerify: insecure,
+	}
+	p.connection, err = amqp.DialTLS(amqpURI, conf)
 	if err != nil {
 		return nil, fmt.Errorf("Dial: ", err)
 	}

@@ -20,7 +20,9 @@ Options:
   -ct="amqpc-consumer": AMQP consumer tag (should not be blank)
   -g=1: Concurrency
   -i=500: (Producer only) Interval at which send messages (in ms)
+  -k=false: Disable certificate check for ampqs
   -n=0: (Producer only) Number of messages to send
+  -m=-1: (Consumer only) Number of messages to consume, default unlimited
   -p=false: Act as a producer
   -r=true: Wait for the publisher confirmation before exiting
   -t="direct": Exchange type - direct|fanout|topic|x-custom

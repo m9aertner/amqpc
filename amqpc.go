@@ -17,8 +17,10 @@ const (
 	DEFAULT_ROUTING_KEY   string = "amqpc-key"
 	DEFAULT_CONSUMER_TAG  string = "amqpc-consumer"
 	DEFAULT_RELIABLE      bool   = true
+	DEFAULT_INSECURE      bool   = false
 	DEFAULT_INTERVAL      int    = 500
 	DEFAULT_MESSAGE_COUNT int    = 0
+	DEFAULT_CONSUME_COUNT int    = -1
 	DEFAULT_CONCURRENCY   int    = 1
 )
 
@@ -39,11 +41,13 @@ var (
 	exchangeType = flag.String("t", DEFAULT_EXCHANGE_TYPE, "Exchange type - direct|fanout|topic|x-custom")
 	consumerTag  = flag.String("ct", DEFAULT_CONSUMER_TAG, "AMQP consumer tag (should not be blank)")
 	reliable     = flag.Bool("r", DEFAULT_RELIABLE, "Wait for the publisher confirmation before exiting")
+	insecure     = flag.Bool("k", DEFAULT_INSECURE, "Disable certificate check for ampqs")
 
 	// Test bench related
 	concurrency  = flag.Int("g", DEFAULT_CONCURRENCY, "Concurrency")
 	interval     = flag.Int("i", DEFAULT_INTERVAL, "(Producer only) Interval at which send messages (in ms)")
 	messageCount = flag.Int("n", DEFAULT_MESSAGE_COUNT, "(Producer only) Number of messages to send")
+	consumeCount = flag.Int("m", DEFAULT_CONSUME_COUNT, "(Consumer only) Number of messages to consume")
 )
 
 func usage() {
@@ -78,7 +82,7 @@ func main() {
 	if *producer {
 		body = &args[2]
 		for i := 0; i < *concurrency; i++ {
-			go startProducer(done, body, *messageCount, *interval)
+			go startProducer(done, body, *messageCount, *interval, *insecure)
 		}
 	} else {
 		queue = &args[2]
@@ -103,6 +107,8 @@ func startConsumer(done chan error) {
 		*queue,
 		*routingKey,
 		*consumerTag,
+		*consumeCount,
+		*insecure,
 	)
 
 	if err != nil {
@@ -112,7 +118,7 @@ func startConsumer(done chan error) {
 	<-done
 }
 
-func startProducer(done chan error, body *string, messageCount, interval int) {
+func startProducer(done chan error, body *string, messageCount, interval int, insecure bool) {
 	p, err := NewProducer(
 		*uri,
 		*exchange,
@@ -120,6 +126,7 @@ func startProducer(done chan error, body *string, messageCount, interval int) {
 		*routingKey,
 		*consumerTag,
 		true,
+		insecure,
 	)
 
 	if err != nil {

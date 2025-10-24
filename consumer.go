@@ -1,9 +1,11 @@
 package main
 
 import (
+	"crypto/tls"
 	"fmt"
-	"github.com/streadway/amqp"
 	"log"
+
+	"github.com/streadway/amqp"
 )
 
 type Consumer struct {
@@ -13,7 +15,7 @@ type Consumer struct {
 	done       chan error
 }
 
-func NewConsumer(amqpURI, exchange, exchangeType, queue, key, ctag string) (*Consumer, error) {
+func NewConsumer(amqpURI, exchange, exchangeType, queue, key, ctag string, consumeCount int, insecure bool) (*Consumer, error) {
 	c := &Consumer{
 		connection: nil,
 		channel:    nil,
@@ -24,7 +26,10 @@ func NewConsumer(amqpURI, exchange, exchangeType, queue, key, ctag string) (*Con
 	var err error
 
 	log.Printf("Connecting to %s", amqpURI)
-	c.connection, err = amqp.Dial(amqpURI)
+	conf := &tls.Config{
+		InsecureSkipVerify: insecure,
+	}
+	c.connection, err = amqp.DialTLS(amqpURI, conf)
 	if err != nil {
 		return nil, fmt.Errorf("Dial: %s", err)
 	}
@@ -86,7 +91,7 @@ func NewConsumer(amqpURI, exchange, exchangeType, queue, key, ctag string) (*Con
 		return nil, fmt.Errorf("Queue Consume: %s", err)
 	}
 
-	go handle(deliveries, c.done)
+	go handle(deliveries, c.done, consumeCount)
 
 	return c, nil
 }
@@ -107,7 +112,12 @@ func (c *Consumer) Shutdown() error {
 	return <-c.done
 }
 
-func handle(deliveries <-chan amqp.Delivery, done chan error) {
+func handle(deliveries <-chan amqp.Delivery, done chan error, consumeCount int) {
+	log.Printf("consumeCount: %d", consumeCount)
+	if consumeCount == 0 {
+		done <- nil
+		return
+	}
 	for d := range deliveries {
 		log.Printf(
 			"Got %dB delivery: [%v] %s",
@@ -115,6 +125,14 @@ func handle(deliveries <-chan amqp.Delivery, done chan error) {
 			d.DeliveryTag,
 			d.Body,
 		)
+		if consumeCount > 0 {
+			consumeCount--
+			log.Printf("consumeCount--: %d", consumeCount)
+		}
+		if consumeCount == 0 {
+			log.Printf("consumeCount 0: %d", consumeCount)
+			break
+		}
 	}
 	log.Printf("Handle: deliveries channel closed")
 	done <- nil
